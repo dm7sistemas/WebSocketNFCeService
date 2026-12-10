@@ -253,9 +253,12 @@ public class NFeService : INFeService
             VersaoNfeInutilizacao = VersaoServico.Versao400,
             VersaoNfeStatusServico = VersaoServico.Versao400,
             // Notas recebidas (Ambiente Nacional): distribuicao de DF-e e a
-            // manifestacao do destinatario. As duas sao da versao 1.00.
+            // manifestacao do destinatario.
             VersaoNFeDistribuicaoDFe = VersaoServico.Versao100,
-            VersaoRecepcaoEventoManifestacaoDestinatario = VersaoServico.Versao100,
+            // Aqui e a versao do SERVICO WEB (NFeRecepcaoEvento4), nao a do XML:
+            // o evento continua saindo versao="1.00". Com Versao100 o Zeus recusa
+            // no .NET 8 ("nao esta implementado para .net standard", 09/12/2026).
+            VersaoRecepcaoEventoManifestacaoDestinatario = VersaoServico.Versao400,
             ModeloDocumento = modelo == 55 ? ModeloDocumento.NFe : ModeloDocumento.NFCe,
             DiretorioSchemas = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Schemas"),
             DiretorioSalvarXml = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Xmls", DateTime.Now.ToString("yyyyMM")),
