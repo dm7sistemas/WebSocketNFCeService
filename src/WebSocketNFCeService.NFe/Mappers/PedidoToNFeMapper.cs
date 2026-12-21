@@ -28,7 +28,8 @@ using GIbsUf = NFe.Classes.Informacoes.Detalhe.Tributacao.Compartilhado.Informac
 using GIbsMun = NFe.Classes.Informacoes.Detalhe.Tributacao.Compartilhado.InformacoesIbsCbs.InformacoesIbs.gIBSMun;
 using GCbsItem = NFe.Classes.Informacoes.Detalhe.Tributacao.Compartilhado.InformacoesIbsCbs.InformacoesCbs.gCBS;
 using CstIbsCbsEnum = NFe.Classes.Informacoes.Detalhe.Tributacao.Compartilhado.Tipos.CST;
-using IbsCbsTot = NFe.Classes.Informacoes.Total.IbsCbs.IBSCBSTot;
+using GRedIbsCbs = NFe.Classes.Informacoes.Detalhe.Tributacao.Compartilhado.InformacoesIbsCbs.gRed;
+using IbsCbsTot =NFe.Classes.Informacoes.Total.IbsCbs.IBSCBSTot;
 using GIbsTot = NFe.Classes.Informacoes.Total.IbsCbs.Ibs.gIBS;
 using GIbsUfTot = NFe.Classes.Informacoes.Total.IbsCbs.Ibs.gIBSUFTotal;
 using GIbsMunTot = NFe.Classes.Informacoes.Total.IbsCbs.Ibs.gIBSMunTotal;
@@ -502,9 +503,18 @@ public static class PedidoToNFeMapper
     {
         if (string.IsNullOrWhiteSpace(prod.CstIbsCbs)) return null;
 
-        var vIbsUf = Math.Round(vBc * prod.AliquotaIbsUf / 100m, 2);
-        var vIbsMun = Math.Round(vBc * prod.AliquotaIbsMun / 100m, 2);
-        var vCbs = Math.Round(vBc * prod.AliquotaCbs / 100m, 2);
+        // Com reducao, o tributo e calculado sobre a aliquota EFETIVA
+        // (aliquota x (1 - reducao/100)) e o grupo gRed vai na nota.
+        var redUf = ReducaoValida(prod.ReducaoIbsUf);
+        var redMun = ReducaoValida(prod.ReducaoIbsMun);
+        var redCbs = ReducaoValida(prod.ReducaoCbs);
+        var efetUf = AliquotaEfetiva(prod.AliquotaIbsUf, redUf);
+        var efetMun = AliquotaEfetiva(prod.AliquotaIbsMun, redMun);
+        var efetCbs = AliquotaEfetiva(prod.AliquotaCbs, redCbs);
+
+        var vIbsUf = Math.Round(vBc * efetUf / 100m, 2);
+        var vIbsMun = Math.Round(vBc * efetMun / 100m, 2);
+        var vCbs = Math.Round(vBc * efetCbs / 100m, 2);
 
         return new IbsCbsItem
         {
@@ -513,13 +523,36 @@ public static class PedidoToNFeMapper
             gIBSCBS = new GIbsCbs
             {
                 vBC = vBc,
-                gIBSUF = new GIbsUf { pIBSUF = prod.AliquotaIbsUf, vIBSUF = vIbsUf },
-                gIBSMun = new GIbsMun { pIBSMun = prod.AliquotaIbsMun, vIBSMun = vIbsMun },
+                gIBSUF = new GIbsUf
+                {
+                    pIBSUF = prod.AliquotaIbsUf,
+                    gRed = redUf > 0 ? new GRedIbsCbs { pRedAliq = redUf, pAliqEfet = efetUf } : null,
+                    vIBSUF = vIbsUf
+                },
+                gIBSMun = new GIbsMun
+                {
+                    pIBSMun = prod.AliquotaIbsMun,
+                    gRed = redMun > 0 ? new GRedIbsCbs { pRedAliq = redMun, pAliqEfet = efetMun } : null,
+                    vIBSMun = vIbsMun
+                },
                 vIBS = vIbsUf + vIbsMun,
-                gCBS = new GCbsItem { pCBS = prod.AliquotaCbs, vCBS = vCbs }
+                gCBS = new GCbsItem
+                {
+                    pCBS = prod.AliquotaCbs,
+                    gRed = redCbs > 0 ? new GRedIbsCbs { pRedAliq = redCbs, pAliqEfet = efetCbs } : null,
+                    vCBS = vCbs
+                }
             }
         };
     }
+
+    // Reducao fora de 0..100 (ou negativa) nao existe: vira 0 (sem reducao) ou 100.
+    internal static decimal ReducaoValida(decimal reducao) =>
+        reducao <= 0m ? 0m : Math.Min(reducao, 100m);
+
+    // pAliqEfet = aliquota x (1 - reducao/100), 4 casas (limite do layout).
+    internal static decimal AliquotaEfetiva(decimal aliquota, decimal reducao) =>
+        Math.Round(aliquota * (1m - reducao / 100m), 4);
 
     // Totais <IBSCBSTot> — soma os valores dos itens que têm o grupo IBS/CBS.
     // Retorna null se nenhum item tiver (mantém a nota antiga sem o total).

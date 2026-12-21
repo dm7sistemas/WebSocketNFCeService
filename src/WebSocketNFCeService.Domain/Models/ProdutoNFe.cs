@@ -86,6 +86,19 @@ public class ProdutoNFe
     [JsonPropertyName("aliquotaCbs")]
     public decimal AliquotaCbs { get; set; }
 
+    // Reducao de aliquota (pRedAliq, 0 a 100, em %) do IBS estadual, do IBS
+    // municipal e da CBS. 0 = sem reducao: o grupo gRed nao e enviado. Com
+    // reducao, a nota leva gRed {pRedAliq, pAliqEfet} e o valor do tributo usa
+    // a aliquota efetiva. Payloads antigos nao trazem o campo (fica 0).
+    [JsonPropertyName("reducaoIbsUf")]
+    public decimal ReducaoIbsUf { get; set; }
+
+    [JsonPropertyName("reducaoIbsMun")]
+    public decimal ReducaoIbsMun { get; set; }
+
+    [JsonPropertyName("reducaoCbs")]
+    public decimal ReducaoCbs { get; set; }
+
     /// Rastreabilidade por lote (grupo `rastro`). Opcional; um item pode ter
     /// mais de um lote quando a quantidade vendida veio de lotes diferentes.
     [JsonPropertyName("lotes")]
