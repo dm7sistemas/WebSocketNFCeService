@@ -229,8 +229,10 @@ Quando CPF e CNPJ estiverem vazios, a NFCe é emitida para "CONSUMIDOR NÃO IDEN
 
 | CRT | Regime | Campo | Valores válidos |
 |-----|--------|-------|----------------|
-| 1, 2, 4 | Simples Nacional | CSOSN | 101, 102, 103, 201, 202, 203, 300, 400, 500, 900 |
-| 3 | Regime Normal | CST | 00, 02, 40, 41, 50 |
+| 1, 4 | Simples Nacional / MEI | CSOSN | 101, 102, 103, 201, 202, 203, 300, 400, 500, 900 |
+| 2, 3 | Simples com excesso de sublimite / Regime Normal | CST | NFC-e: 00, 20, 40, 41, 60, 90. So NF-e: 10, 30, 50, 51, 70 |
+
+Campos opcionais do ICMS no produto (percentuais de 0 a 100): `origem` (0 a 8), `cest`, `codigoBeneficio`, `reducaoBcIcms`, `aliquotaFcp`, `diferimentoIcms`, `mvaSt`, `reducaoBcSt`, `aliquotaIcmsSt`, `aliquotaFcpSt`, `baseStRetida` e `icmsStRetido` (R$ por unidade), `aliquotaStRetida`, `motivoDesoneracao` (motDesICMS). Na NF-e a ST e separada de dentro do preco: o total da nota nao aumenta.
 
 #### `nfe`
 

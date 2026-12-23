@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Conferencia do ICMS por regime (CRT 1, 2 e 3). Nao assina nem fala com a SEFAZ.
+       Rodar: dotnet run (na pasta testes/ConferirIcms). Sai com codigo 1 se algo falhar. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\src\WebSocketNFCeService\WebSocketNFCeService.csproj" />
+  </ItemGroup>
+</Project>

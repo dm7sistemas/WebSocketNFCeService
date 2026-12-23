@@ -16,6 +16,10 @@ public class ProdutoNFe
     [JsonPropertyName("ncm")]
     public string Ncm { get; set; } = string.Empty;
 
+    /// Obrigatorio na SEFAZ quando o item tem ICMS-ST (CST 60). Vazio = tag omitida.
+    [JsonPropertyName("cest")]
+    public string? Cest { get; set; }
+
     [JsonPropertyName("cfop")]
     public string Cfop { get; set; } = string.Empty;
 
@@ -48,6 +52,64 @@ public class ProdutoNFe
 
     [JsonPropertyName("aliquotaIcms")]
     public decimal AliquotaIcms { get; set; }
+
+    // ── ICMS completo (1.3.13). Todos opcionais: payload antigo deixa em 0/vazio
+    // e o item sai como sempre saiu. Percentuais de 0 a 100. ─────────────────
+    /// 0 a 8 (nacional, importada...). Tag `orig`.
+    [JsonPropertyName("origem")]
+    public int Origem { get; set; }
+
+    /// Reducao da base (pRedBC): CST 20 e 70, e opcional no 51, 90 e CSOSN 900.
+    [JsonPropertyName("reducaoBcIcms")]
+    public decimal ReducaoBcIcms { get; set; }
+
+    /// Fundo de Combate a Pobreza da operacao propria.
+    [JsonPropertyName("aliquotaFcp")]
+    public decimal AliquotaFcp { get; set; }
+
+    /// Percentual diferido (CST 51).
+    [JsonPropertyName("diferimentoIcms")]
+    public decimal DiferimentoIcms { get; set; }
+
+    // Substituicao tributaria cobrada NESTA venda (CST 10/30/70/90, CSOSN 201/202/203/900).
+    [JsonPropertyName("mvaSt")]
+    public decimal MvaSt { get; set; }
+
+    [JsonPropertyName("reducaoBcSt")]
+    public decimal ReducaoBcSt { get; set; }
+
+    [JsonPropertyName("aliquotaIcmsSt")]
+    public decimal AliquotaIcmsSt { get; set; }
+
+    [JsonPropertyName("aliquotaFcpSt")]
+    public decimal AliquotaFcpSt { get; set; }
+
+    // ST ja retida na compra (CST 60 / CSOSN 500). Valores em R$ POR UNIDADE.
+    [JsonPropertyName("baseStRetida")]
+    public decimal BaseStRetida { get; set; }
+
+    [JsonPropertyName("aliquotaStRetida")]
+    public decimal AliquotaStRetida { get; set; }
+
+    [JsonPropertyName("icmsStRetido")]
+    public decimal IcmsStRetido { get; set; }
+
+    /// motDesICMS. 0 = sem desoneracao.
+    [JsonPropertyName("motivoDesoneracao")]
+    public int MotivoDesoneracao { get; set; }
+
+    /// cBenef: codigo de beneficio fiscal da UF.
+    [JsonPropertyName("codigoBeneficio")]
+    public string? CodigoBeneficio { get; set; }
+
+    // Calculados pelo mapper: a ST que estava dentro do preco de venda.
+    [JsonIgnore]
+    public decimal ValorSt { get; set; }
+
+    [JsonIgnore]
+    public decimal ValorFcpSt { get; set; }
+
+    public ProdutoNFe Copia() => (ProdutoNFe)MemberwiseClone();
 
     [JsonPropertyName("cstPis")]
     public string CstPis { get; set; } = "01";

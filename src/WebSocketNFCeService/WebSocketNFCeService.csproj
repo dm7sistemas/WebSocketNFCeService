@@ -12,8 +12,11 @@
          o contrato do payload. 1.1 = NF-e modelo 55 + transp/cobr/infAdic/rastro.
          1.2 = IE do destinatario (inscricaoEstadual) + nome em branco omitido.
          1.3.2 = mesmo codigo da 1.3.1; primeira versao entregue pelo AZFood Atualizador.
-         1.3.12 = reducao de aliquota do IBS/CBS por item (reducaoIbsUf/Mun/Cbs -> grupo gRed). -->
-    <Version>1.3.12</Version>
+         1.3.12 = reducao de aliquota do IBS/CBS por item (reducaoIbsUf/Mun/Cbs -> grupo gRed).
+         1.3.13 = CRT 2 (excesso de sublimite) usa CST; todos os CST e CSOSN (base reduzida, ST, FCP,
+         diferimento, desoneracao, ST retida), origem, cBenef e CEST; total do ICMS = soma dos itens;
+         PIS/COFINS 01, 02 e 04 a 09 no grupo certo do esquema. -->
+    <Version>1.3.13</Version>
 </PropertyGroup>
 
   <ItemGroup>

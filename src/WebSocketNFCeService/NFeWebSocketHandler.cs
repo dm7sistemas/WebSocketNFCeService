@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using WebSocketNFCeService.Domain.Models;
+using WebSocketNFCeService.NFe.Mappers;
 using WebSocketNFCeService.Infra.Services;
 using WebSocketNFCeService.NFe.Services;
 
@@ -247,7 +248,7 @@ public class NFeWebSocketHandler
                 Quantidade = 1,
                 ValorUnitario = pedido.NFe.ValorGorjeta,
                 ValorTotal = pedido.NFe.ValorGorjeta,
-                CstIcms = "400",
+                CstIcms = PedidoToNFeMapper.UsaCsosn(pedido.Emitente?.Crt ?? 3) ? "400" : "40",
                 CstPis = "99",
                 CstCofins = "49"
             });
@@ -544,13 +545,14 @@ public class NFeWebSocketHandler
                 }
 
                 var crt = pedido.Emitente?.Crt ?? 3;
-                var ehSimplesNacional = crt is 1 or 2 or 4;
-                if (ehSimplesNacional)
+                if (PedidoToNFeMapper.UsaCsosn(crt))
                 {
                     var csosnValidos = new[] { "101", "102", "103", "201", "202", "203", "300", "400", "500", "900" };
                     if (!csosnValidos.Contains(p.CstIcms))
                         erros.Add(new ErroNFe { Codigo = 14, Mensagem = $"Produto [{i}]: CSOSN inválido para Simples Nacional (CRT {crt}). Valores: {string.Join(", ", csosnValidos)}" });
                 }
+                if (PedidoToNFeMapper.ProblemaNoIcms(p, crt, pedido.NFe?.Modelo ?? 65) is { } problema)
+                    erros.Add(new ErroNFe { Codigo = 14, Mensagem = $"Produto [{i}] {p.Descricao}: {problema}" });
             }
         }
 

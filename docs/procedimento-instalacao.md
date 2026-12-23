@@ -216,8 +216,8 @@ Em caso de rejeição:
 
 | CRT | Regime | Campo `cstIcms` |
 |-----|--------|----------------|
-| 1, 2, 4 | Simples Nacional | CSOSN (101, 102, 103, 201, 202, 203, 300, 400, 500, 900) |
-| 3 | Regime Normal | CST (00, 02, 40, 41, 50) |
+| 1, 4 | Simples Nacional / MEI | CSOSN (101, 102, 103, 201, 202, 203, 300, 400, 500, 900) |
+| 2, 3 | Simples com excesso de sublimite / Regime Normal | CST: NFC-e 00, 20, 40, 41, 60, 90; NF-e tambem 10, 30, 50, 51, 70 |
 
 ### CST/CSOSN comuns para NFCe
 

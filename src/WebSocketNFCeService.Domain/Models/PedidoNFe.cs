@@ -4,6 +4,14 @@ namespace WebSocketNFCeService.Domain.Models;
 
 public class PedidoNFe
 {
+    /// Copia rasa com outra lista de produtos; o pedido original nao muda.
+    public PedidoNFe ComProdutos(List<ProdutoNFe> produtos)
+    {
+        var copia = (PedidoNFe)MemberwiseClone();
+        copia.Produtos = produtos;
+        return copia;
+    }
+
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
 

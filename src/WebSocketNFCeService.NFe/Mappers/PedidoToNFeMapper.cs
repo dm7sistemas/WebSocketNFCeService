@@ -37,8 +37,13 @@ using GCbsTot = NFe.Classes.Informacoes.Total.IbsCbs.Cbs.gCBSTotal;
 
 namespace WebSocketNFCeService.NFe.Mappers;
 
-public static class PedidoToNFeMapper
+public static partial class PedidoToNFeMapper
 {
+    /// CSOSN so para CRT 1 (Simples) e 4 (MEI). CRT 2 (Simples com excesso de
+    /// sublimite) recolhe o ICMS por fora do DAS e usa CST, como o regime normal:
+    /// CSOSN com CRT 2 e a Rejeicao 591 da SEFAZ.
+    public static bool UsaCsosn(int crt) => crt is 1 or 4;
+
     public static NFeNFe Mapear(PedidoNFe pedido)
     {
         var nfe = new NFeNFe();
@@ -47,6 +52,7 @@ public static class PedidoToNFeMapper
 
         var globalDiscount = pedido.NFe?.ValorDesconto ?? 0m;
         var distributedDiscounts = CalcularDescontosDistribuidos(pedido.Produtos, globalDiscount);
+        pedido = pedido.ComProdutos(SepararSt(pedido.Produtos, distributedDiscounts, emitente.Crt, pedido.NFe?.Modelo ?? 65));
 
         nfe.infNFe = new infNFe
         {
@@ -74,7 +80,7 @@ public static class PedidoToNFeMapper
             ? TipoAmbiente.Producao : TipoAmbiente.Homologacao;
         var detalhes = MapearProdutos(pedido.Produtos, distributedDiscounts, tpAmb, emitente.Crt);
         nfe.infNFe.det = detalhes;
-        nfe.infNFe.total.ICMSTot = CalcularICMSTot(pedido, distributedDiscounts, emitente.Crt);
+        nfe.infNFe.total.ICMSTot = CalcularICMSTot(pedido, distributedDiscounts, detalhes);
         // IBS/CBS: só adiciona o total se algum item trouxe o grupo (opt-in).
         nfe.infNFe.total.IBSCBSTot = CalcularIbsCbsTot(detalhes);
 
@@ -452,6 +458,9 @@ public static class PedidoToNFeMapper
                     .ToList();
             }
 
+            if (!string.IsNullOrWhiteSpace(prod.Cest)) produtoNfe.CEST = prod.Cest;
+            if (!string.IsNullOrWhiteSpace(prod.CodigoBeneficio)) produtoNfe.cBenef = prod.CodigoBeneficio;
+
             produtoNfe.cEAN = !string.IsNullOrWhiteSpace(prod.CodigoBarras) ? prod.CodigoBarras : "SEM GTIN";
             produtoNfe.cEANTrib = !string.IsNullOrWhiteSpace(prod.CodigoBarras) ? prod.CodigoBarras : "SEM GTIN";
 
@@ -467,23 +476,11 @@ public static class PedidoToNFeMapper
                     },
                     PIS = new PIS
                     {
-                        TipoPIS = new PISOutr
-                        {
-                            CST = (CSTPIS)Enum.Parse(typeof(CSTPIS), $"pis{prod.CstPis}"),
-                            vBC = prod.ValorTotal - totalDesconto,
-                            pPIS = prod.AliquotaPis,
-                            vPIS = ((prod.ValorTotal - totalDesconto) * prod.AliquotaPis / 100)
-                        }
+                        TipoPIS = MapearPis(prod, prod.ValorTotal - totalDesconto)
                     },
                     COFINS = new COFINS
                     {
-                        TipoCOFINS = new COFINSOutr
-                        {
-                            CST = (CSTCOFINS)Enum.Parse(typeof(CSTCOFINS), $"cofins{prod.CstCofins}"),
-                            vBC = prod.ValorTotal - totalDesconto,
-                            pCOFINS = prod.AliquotaCofins,
-                            vCOFINS = ((prod.ValorTotal - totalDesconto) * prod.AliquotaCofins / 100)
-                        }
+                        TipoCOFINS = MapearCofins(prod, prod.ValorTotal - totalDesconto)
                     },
                     // IBS/CBS: só preenchido se o produto trouxe CstIbsCbs (opt-in).
                     IBSCBS = MapearIbsCbs(prod, prod.ValorTotal - totalDesconto)
@@ -582,83 +579,6 @@ public static class PedidoToNFeMapper
         };
     }
 
-    private static ICMSBasico MapearIcms(ProdutoNFe prod, decimal totalDesconto, int crt)
-    {
-        var ehSimplesNacional = crt is 1 or 2 or 4;
-        var vBC = prod.ValorTotal - totalDesconto;
-        var vICMS = vBC * prod.AliquotaIcms / 100;
-
-        if (ehSimplesNacional)
-        {
-            var csosn = (Csosnicms)Enum.Parse(typeof(Csosnicms), $"Csosn{prod.CstIcms}");
-            var vCred = vBC * prod.AliquotaIcms / 100;
-
-            return prod.CstIcms switch
-            {
-                "101" => new ICMSSN101
-                {
-                    orig = OrigemMercadoria.OmNacional,
-                    CSOSN = csosn,
-                    pCredSN = prod.AliquotaIcms,
-                    vCredICMSSN = vCred
-                },
-                "102" or "103" or "300" or "400" => new ICMSSN102
-                {
-                    orig = OrigemMercadoria.OmNacional,
-                    CSOSN = csosn
-                },
-                "201" => new ICMSSN201
-                {
-                    orig = OrigemMercadoria.OmNacional,
-                    CSOSN = csosn,
-                    pCredSN = prod.AliquotaIcms,
-                    vCredICMSSN = vCred
-                },
-                "202" or "203" => new ICMSSN202
-                {
-                    orig = OrigemMercadoria.OmNacional,
-                    CSOSN = csosn
-                },
-                "500" => new ICMSSN500
-                {
-                    orig = OrigemMercadoria.OmNacional,
-                    CSOSN = csosn
-                },
-                "900" => new ICMSSN900
-                {
-                    orig = OrigemMercadoria.OmNacional,
-                    CSOSN = csosn,
-                    modBC = DeterminacaoBaseIcms.DbiValorOperacao,
-                    vBC = vBC,
-                    pICMS = prod.AliquotaIcms,
-                    vICMS = vICMS
-                },
-                _ => throw new ArgumentException($"CSOSN inválido para Simples Nacional: {prod.CstIcms}")
-            };
-        }
-
-        var cst = (Csticms)Enum.Parse(typeof(Csticms), $"Cst{prod.CstIcms}");
-
-        return prod.CstIcms switch
-        {
-            "00" or "02" => new ICMS00
-            {
-                orig = OrigemMercadoria.OmNacional,
-                CST = cst,
-                modBC = DeterminacaoBaseIcms.DbiValorOperacao,
-                vBC = vBC,
-                pICMS = prod.AliquotaIcms,
-                vICMS = vICMS
-            },
-            "40" or "41" or "50" => new ICMS40
-            {
-                orig = OrigemMercadoria.OmNacional,
-                CST = cst
-            },
-            _ => throw new ArgumentException($"CST não implementado para Regime Normal: {prod.CstIcms}")
-        };
-    }
-
     private static pag MapearPagamento(PedidoNFe pedido, decimal[] distributedDiscounts)
     {
         var dadosNfe = pedido.NFe!;
@@ -716,14 +636,14 @@ public static class PedidoToNFeMapper
         {
             var prod = produtos[i];
             var distDesc = distributedDiscounts.Length > i ? distributedDiscounts[i] : 0m;
-            vNF += (prod.ValorTotal - (prod.ValorDesconto + distDesc) + prod.ValorFrete + prod.ValorSeguro + prod.ValorOutrasDespesas);
+            vNF += (prod.ValorTotal - (prod.ValorDesconto + distDesc) + prod.ValorSt + prod.ValorFcpSt + prod.ValorFrete + prod.ValorSeguro + prod.ValorOutrasDespesas);
         }
         pag.vTroco = totalPago > vNF ? totalPago - vNF : 0m;
 
         return pag;
     }
 
-    private static ICMSTot CalcularICMSTot(PedidoNFe pedido, decimal[] distributedDiscounts, int crt)
+    private static ICMSTot CalcularICMSTot(PedidoNFe pedido, decimal[] distributedDiscounts, List<det> detalhes)
     {
         var produtos = pedido.Produtos;
         var vProd = produtos.Sum(p => p.ValorTotal);
@@ -731,9 +651,6 @@ public static class PedidoToNFeMapper
         var vSeg = produtos.Sum(p => p.ValorSeguro);
         
         var vDesc = 0m;
-        var vBC = 0m;
-        var vICMS = 0m;
-        var ehSimplesNacional = crt is 1 or 2 or 4;
 
         for (int i = 0; i < produtos.Count; i++)
         {
@@ -742,25 +659,27 @@ public static class PedidoToNFeMapper
             var totalDescontoItem = prod.ValorDesconto + distDesc;
 
             vDesc += totalDescontoItem;
-            if (!ehSimplesNacional)
-            {
-                vBC += (prod.ValorTotal - totalDescontoItem);
-                vICMS += ((prod.ValorTotal - totalDescontoItem) * prod.AliquotaIcms / 100);
-            }
         }
 
+        // Soma o que foi DESTACADO em cada item (isento e ST nao entram na base):
+        // a SEFAZ confere cada total contra os itens.
+        var grupos = detalhes.Select(d => (object)d.imposto.ICMS.TipoICMS).ToList();
+        decimal Soma(string campo) => grupos.Sum(x => ValorDaTag(x, campo));
+        var vST = Soma("vICMSST");
+        var vFCPST = Soma("vFCPST");
+
         var vOutro = produtos.Sum(p => p.ValorOutrasDespesas);
-        var vNF = vProd - vDesc + vFrete + vSeg + vOutro;
+        var vNF = vProd - vDesc + vST + vFCPST + vFrete + vSeg + vOutro;
 
         return new ICMSTot
         {
-            vBC = vBC,
-            vICMS = vICMS,
-            vICMSDeson = 0,
-            vFCP = 0,
-            vBCST = 0,
-            vST = 0,
-            vFCPST = 0,
+            vBC = Soma("vBC"),
+            vICMS = Soma("vICMS"),
+            vICMSDeson = Soma("vICMSDeson"),
+            vFCP = Soma("vFCP"),
+            vBCST = Soma("vBCST"),
+            vST = vST,
+            vFCPST = vFCPST,
             vFCPSTRet = 0,
             vProd = vProd,
             vFrete = vFrete,
@@ -769,8 +688,8 @@ public static class PedidoToNFeMapper
             vII = 0,
             vIPI = 0,
             vIPIDevol = 0,
-            vPIS = 0,
-            vCOFINS = 0,
+            vPIS = detalhes.Sum(d => ValorDaTag(d.imposto.PIS.TipoPIS, "vPIS")),
+            vCOFINS = detalhes.Sum(d => ValorDaTag(d.imposto.COFINS.TipoCOFINS, "vCOFINS")),
             vOutro = vOutro,
             vNF = vNF
         };
