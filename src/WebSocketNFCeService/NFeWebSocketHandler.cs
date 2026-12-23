@@ -143,6 +143,9 @@ public class NFeWebSocketHandler
                 await ProcessarSetupAsync(webSocket, json, ct);
                 break;
 
+            // "nfeoutras" = devolucao, remessa, bonificacao e complementar. Tipo proprio
+            // de proposito: programa antigo recusa, em vez de emitir como venda.
+            case "nfeoutras":
             case "nfe":
             case "nfce":
                 _logger.LogInformation("JSON RECEBIDO: {Json}", json);
@@ -453,6 +456,16 @@ public class NFeWebSocketHandler
             if (pedido.NFe.Serie <= 0)
                 erros.Add(new ErroNFe { Codigo = 7, Mensagem = "Série da NFe é obrigatória" });
 
+            var referencias = pedido.NFe.NotasReferenciadas ?? new List<string>();
+            if (referencias.Any(c => c is null || c.Length != 44 || !c.All(char.IsDigit)))
+                erros.Add(new ErroNFe { Codigo = 24, Mensagem = "A chave da nota de origem deve ter 44 dígitos" });
+            if (pedido.NFe.Finalidade == 4 && referencias.Count == 0)
+                erros.Add(new ErroNFe { Codigo = 25, Mensagem = "Devolução exige a nota de origem" });
+            if (pedido.NFe.Finalidade == 2 && referencias.Count != 1)
+                erros.Add(new ErroNFe { Codigo = 26, Mensagem = "Nota complementar exige uma, e só uma, nota de origem" });
+            if (pedido.NFe.Modelo != 55 && (pedido.NFe.Finalidade != 1 || pedido.NFe.TipoOperacao != 1))
+                erros.Add(new ErroNFe { Codigo = 27, Mensagem = "Devolução, complementar e nota de entrada só existem na NF-e (modelo 55)" });
+
             if (pedido.NFe.Modelo == 55)
             {
                 if (pedido.Destinatario is null)
@@ -525,9 +538,11 @@ public class NFeWebSocketHandler
                     erros.Add(new ErroNFe { Codigo = 9, Mensagem = $"Produto [{i}]: código é obrigatório" });
                 if (string.IsNullOrWhiteSpace(p.Descricao))
                     erros.Add(new ErroNFe { Codigo = 10, Mensagem = $"Produto [{i}]: descrição é obrigatória" });
-                if (p.Quantidade <= 0)
+                // Complemento so de imposto sai com quantidade e valor zerados.
+                var soImposto = pedido.NFe?.Finalidade == 2 && p.ImpostoInformado is not null && p.ValorTotal == 0;
+                if (p.Quantidade <= 0 && !soImposto)
                     erros.Add(new ErroNFe { Codigo = 11, Mensagem = $"Produto [{i}]: quantidade deve ser maior que zero" });
-                if (p.ValorUnitario <= 0)
+                if (p.ValorUnitario <= 0 && !soImposto)
                     erros.Add(new ErroNFe { Codigo = 12, Mensagem = $"Produto [{i}]: valor unitário deve ser maior que zero" });
 
                 // LOTE: opcional, mas INDIVISIVEL. O schema exige nLote, qLote,

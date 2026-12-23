@@ -139,7 +139,7 @@ public static partial class PedidoToNFeMapper
             serie = dadosNfe.Serie,
             nNF = dadosNfe.Numero,
             dhEmi = DateTime.Now,
-            tpNF = TipoNFe.tnSaida,
+            tpNF = dadosNfe.TipoOperacao == 0 ? TipoNFe.tnEntrada : TipoNFe.tnSaida,
             idDest = DeterminarIdDest(pedido),
             cMunFG = emitente.CodigoMunicipio,
             tpImp = dadosNfe.Modelo == 55 ? TipoImpressao.tiRetrato : TipoImpressao.tiNFCe,
@@ -151,6 +151,8 @@ public static partial class PedidoToNFeMapper
                 ? ConsumidorFinal.cfConsumidorFinal : ConsumidorFinal.cfNao,
             indPres = (PresencaComprador)dadosNfe.PresencaComprador,
             indIntermed = compradorAusente ? IndicadorIntermediador.iiSemIntermediador : null,
+            NFref = dadosNfe.NotasReferenciadas is { Count: > 0 } notas
+                ? notas.Select(chave => new NFref { refNFe = SoDigitos(chave) }).ToList() : null,
             procEmi = ProcessoEmissao.peAplicativoContribuinte,
             verProc = "WebSocketNFCe 1.0"
         };
@@ -487,6 +489,17 @@ public static partial class PedidoToNFeMapper
                 }
             };
 
+            if (prod.ImpostoInformado is { } informado)
+            {
+                AplicarInformado(det.imposto.ICMS.TipoICMS, informado);
+                if (informado.IpiDevolvido > 0)
+                    det.impostoDevol = new impostoDevol
+                    {
+                        pDevol = R(informado.PercentualDevolvido),
+                        IPI = new IPIDevolvido { vIPIDevol = R(informado.IpiDevolvido) }
+                    };
+            }
+
             detalhes.Add(det);
         }
 
@@ -588,6 +601,12 @@ public static partial class PedidoToNFeMapper
             detPag = new List<detPag>()
         };
 
+        if (dadosNfe.SemPagamento)
+        {
+            pag.detPag.Add(new detPag { tPag = FormaPagamento.fpSemPagamento, vPag = 0m });
+            return pag;
+        }
+
         if (dadosNfe.Parcelas is { Count: > 0 })
         {
             foreach (var parcela in dadosNfe.Parcelas)
@@ -669,7 +688,8 @@ public static partial class PedidoToNFeMapper
         var vFCPST = Soma("vFCPST");
 
         var vOutro = produtos.Sum(p => p.ValorOutrasDespesas);
-        var vNF = vProd - vDesc + vST + vFCPST + vFrete + vSeg + vOutro;
+        var vIPIDevol = detalhes.Sum(d => d.impostoDevol?.IPI.vIPIDevol ?? 0m);
+        var vNF = vProd - vDesc + vST + vFCPST + vFrete + vSeg + vOutro + vIPIDevol;
 
         return new ICMSTot
         {
@@ -687,7 +707,7 @@ public static partial class PedidoToNFeMapper
             vDesc = vDesc,
             vII = 0,
             vIPI = 0,
-            vIPIDevol = 0,
+            vIPIDevol = vIPIDevol,
             vPIS = detalhes.Sum(d => ValorDaTag(d.imposto.PIS.TipoPIS, "vPIS")),
             vCOFINS = detalhes.Sum(d => ValorDaTag(d.imposto.COFINS.TipoCOFINS, "vCOFINS")),
             vOutro = vOutro,

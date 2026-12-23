@@ -66,6 +66,18 @@ public class DadosNFe
     [JsonPropertyName("finalidade")]
     public int Finalidade { get; set; } = 1;
 
+    /// tpNF: 1 = saida, 0 = entrada (devolucao de cliente, emitida pela loja).
+    [JsonPropertyName("tipoOperacao")]
+    public int TipoOperacao { get; set; } = 1;
+
+    /// Chaves das notas de origem (NFref). Obrigatorias em devolucao e complementar.
+    [JsonPropertyName("notasReferenciadas")]
+    public List<string>? NotasReferenciadas { get; set; }
+
+    /// Devolucao, remessa, bonificacao e complementar: tPag 90, valor zero.
+    [JsonPropertyName("semPagamento")]
+    public bool SemPagamento { get; set; }
+
     [JsonPropertyName("consumidorFinal")]
     public int ConsumidorFinal { get; set; } = 1;
 

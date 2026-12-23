@@ -498,3 +498,17 @@ Frontend                          WebSocketNFCeService               SEFAZ
 ```
 
 O XML autorizado é salvo em `Xmls/YYYYMM/{chave}-nfe.xml` e o PDF em `Pdfs/YYYYMM/{chave}-nfe.pdf`.
+
+---
+
+### `tipo: "nfeoutras"` — Devolução, remessa, bonificação e nota complementar (1.3.14+)
+
+Mesmo corpo de `nfe` (modelo 55). O tipo é próprio para que uma versão antiga recuse, em vez de emitir como venda.
+
+| Campo | O que é |
+|---|---|
+| `nfe.finalidade` | 1 normal (remessa, bonificação), 2 complementar, 4 devolução |
+| `nfe.tipoOperacao` | 1 saída, 0 entrada (devolução de cliente) |
+| `nfe.notasReferenciadas` | chaves das notas de origem; obrigatório em 2 (exatamente uma) e 4 |
+| `nfe.semPagamento` | `true`: tPag 90 com valor zero |
+| `produtos[].impostoInformado` | `baseIcms`, `valorIcms`, `baseSt`, `valorSt`, `ipiDevolvido`, `percentualDevolvido`: valores prontos, no lugar do cálculo |

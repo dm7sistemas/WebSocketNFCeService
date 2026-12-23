@@ -34,6 +34,14 @@ public static partial class PedidoToNFeMapper
 
         // CSOSN tem a propria validacao, que ja existia (inclusive ST sem aliquota,
         // que lojas em producao tem no cadastro e nao pode passar a barrar).
+        if (p.ImpostoInformado is { } i)
+        {
+            if (new[] { i.BaseIcms, i.ValorIcms, i.BaseSt, i.ValorSt, i.IpiDevolvido }.Any(v => v < 0) || i.PercentualDevolvido is < 0 or > 100)
+                return "valores de imposto inválidos";
+            // Sem a aliquota o grupo sai sem base nem valor, e o imposto sumiria calado.
+            if ((i.ValorIcms > 0 && p.AliquotaIcms <= 0) || (i.ValorSt > 0 && p.AliquotaIcmsSt <= 0))
+                return "informe a alíquota do imposto destacado";
+        }
         if (UsaCsosn(crt)) return null;
 
         if (!CstsDaNfe.Contains(p.CstIcms))
@@ -56,6 +64,14 @@ public static partial class PedidoToNFeMapper
     private static List<ProdutoNFe> SepararSt(List<ProdutoNFe> produtos, decimal[] descontos, int crt, int modelo) =>
         produtos.Select((original, i) =>
         {
+            // Valor informado ja veio separado da mercadoria.
+            if (original.ImpostoInformado is { } informado)
+            {
+                var copia = original.Copia();
+                copia.ValorSt = R(informado.ValorSt);
+                copia.ValorFcpSt = 0m;
+                return copia;
+            }
             if (!CobraSt(original, modelo)) return original;
             var p = original.Copia();
             var desconto = p.ValorDesconto + (descontos.Length > i ? descontos[i] : 0m);
@@ -78,6 +94,17 @@ public static partial class PedidoToNFeMapper
             if (p.Quantidade > 0) p.ValorUnitario = p.ValorTotal / p.Quantidade;
             return p;
         }).ToList();
+
+    /// Troca o que foi calculado pelo que a nota de origem destacou. So nas tags que
+    /// o grupo ja traz: isento continua sem base, e item sem ST continua sem ST.
+    private static void AplicarInformado(ICMSBasico grupo, ImpostoInformado i)
+    {
+        foreach (var (tag, valor) in new[] { ("vBC", i.BaseIcms), ("vICMS", i.ValorIcms), ("vBCST", i.BaseSt), ("vICMSST", i.ValorSt) })
+        {
+            var campo = grupo.GetType().GetProperty(tag);
+            if (campo?.GetValue(grupo) is decimal) campo.SetValue(grupo, R(valor));
+        }
+    }
 
     private static ICMSBasico MapearIcms(ProdutoNFe prod, decimal totalDesconto, int crt)
     {

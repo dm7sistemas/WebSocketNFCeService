@@ -109,6 +109,11 @@ public class ProdutoNFe
     [JsonIgnore]
     public decimal ValorFcpSt { get; set; }
 
+    /// Nulo = o imposto e calculado aqui, pelas aliquotas. Preenchido = devolucao e
+    /// complementar, que repetem os valores da nota de origem.
+    [JsonPropertyName("impostoInformado")]
+    public ImpostoInformado? ImpostoInformado { get; set; }
+
     public ProdutoNFe Copia() => (ProdutoNFe)MemberwiseClone();
 
     [JsonPropertyName("cstPis")]
@@ -165,4 +170,28 @@ public class ProdutoNFe
     /// mais de um lote quando a quantidade vendida veio de lotes diferentes.
     [JsonPropertyName("lotes")]
     public List<LoteProduto>? Lotes { get; set; }
+}
+
+/// Valores prontos do item. As aliquotas continuam nos campos do produto.
+public class ImpostoInformado
+{
+    [JsonPropertyName("baseIcms")]
+    public decimal BaseIcms { get; set; }
+
+    [JsonPropertyName("valorIcms")]
+    public decimal ValorIcms { get; set; }
+
+    [JsonPropertyName("baseSt")]
+    public decimal BaseSt { get; set; }
+
+    [JsonPropertyName("valorSt")]
+    public decimal ValorSt { get; set; }
+
+    /// IPI devolvido: soma no total da nota (grupo impostoDevol).
+    [JsonPropertyName("ipiDevolvido")]
+    public decimal IpiDevolvido { get; set; }
+
+    /// Quanto da mercadoria do item esta voltando, de 0 a 100.
+    [JsonPropertyName("percentualDevolvido")]
+    public decimal PercentualDevolvido { get; set; }
 }
